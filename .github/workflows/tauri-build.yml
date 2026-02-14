@@ -2,8 +2,10 @@ name: Build Tauri (Windows + macOS)
 
 on:
   push:
-    branches: [ "main" ]
-  pull_request:
+    branches: ["main"]
+
+permissions:
+  contents: write
 
 jobs:
   build:
@@ -12,7 +14,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ macos-latest, windows-latest ]
+        os: [windows-latest]
 
     steps:
       - name: Checkout
@@ -41,6 +43,33 @@ jobs:
         with:
           name: game-of-life-${{ matrix.os }}
           path: |
-            src-tauri/target/release/bundle/**/Game of Life*.dmg
             src-tauri/target/release/bundle/**/Game of Life*.exe
             src-tauri/target/release/bundle/**/Game of Life*.msi
+
+  release:
+    name: Create Release
+    runs-on: ubuntu-latest
+    needs: build
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Read version
+        id: pkg
+        run: echo "version=$(node -p \"require('./package.json').version\")" >> $GITHUB_OUTPUT
+
+      - name: Download artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: dist
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ steps.pkg.outputs.version }}
+          name: Game of Life v${{ steps.pkg.outputs.version }}
+          generate_release_notes: true
+          files: |
+            dist/**/Game of Life*.exe
+            dist/**/Game of Life*.msi
